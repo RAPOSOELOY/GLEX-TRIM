@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GLEX Trim Calculator</title>
+<style>
+body{
+font-family:Arial;
+background:#0b1f3a;
+color:white;
+text-align:center;
+padding:20px;
+margin:0;
+min-height:100vh;
+display:flex;
+flex-direction:column;
+justify-content:center;
+}
+
+h1{
+font-size:32px;
+margin-bottom:30px;
+font-weight:normal;
+}
+
+.card{
+background:#132f54;
+padding:25px;
+border-radius:15px;
+max-width:400px;
+margin:auto;
+box-shadow:0 10px 25px rgba(0,0,0,0.3);
+}
+
+label{
+display:block;
+text-align:left;
+font-size:18px;
+margin-bottom:5px;
+color:#aaccff;
+}
+
+input, select{
+width:100%;
+padding:15px;
+font-size:22px;
+margin-top:5px;
+margin-bottom:25px;
+border-radius:8px;
+border:none;
+text-align:center;
+box-sizing:border-box;
+background:#1e3a5f;
+color:white;
+outline:2px solid transparent;
+}
+
+select{
+cursor:pointer;
+appearance:none;
+background-image:url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='white'%3e%3cpath d='M7 10l5 5 5-5z'/%3e%3c/svg%3e");
+background-repeat:no-repeat;
+background-position:right 15px center;
+background-size:20px;
+}
+
+input:focus, select:focus{
+outline:2px solid #ffb400;
+}
+
+input::placeholder{
+color:#6b8fb0;
+}
+
+button{
+width:100%;
+padding:18px;
+font-size:22px;
+background:#ffb400;
+border:none;
+border-radius:10px;
+font-weight:bold;
+color:#0b1f3a;
+cursor:pointer;
+transition:background 0.2s;
+margin-top:10px;
+}
+
+button:hover{
+background:#ffc42b;
+}
+
+#result{
+font-size:48px;
+margin-top:30px;
+color:#ffcc33;
+font-weight:bold;
+padding:10px;
+background:#1e3a5f;
+border-radius:10px;
+border:2px solid #ffb400;
+min-height:70px;
+display:flex;
+align-items:center;
+justify-content:center;
+}
+
+.small-note{
+font-size:14px;
+color:#aaccff;
+margin-top:15px;
+text-align:left;
+}
+
+.flap-selector{
+margin-bottom:25px;
+text-align:left;
+}
+
+.flap-selector label{
+margin-bottom:5px;
+}
+</style>
+</head>
+
+<body>
+
+<h1>GLEX TRIM CALCULATOR</h1>
+
+<div class="card">
+<div style="text-align:left; margin-bottom:5px; font-size:18px; color:#aaccff;">FLAPS CONFIGURATION</div>
+<select id="flaps" class="flap-selector">
+<option value="0">FLAPS 0°</option>
+<option value="6">FLAPS 6°</option>
+<option value="16">FLAPS 16°</option>
+</select>
+
+<div style="text-align:left; margin-bottom:5px; font-size:18px; color:#aaccff;">TAKE-OFF WEIGHT (lbs)</div>
+<input id="tow" type="number" placeholder="e.g. 85000" value="85000">
+
+<div style="text-align:left; margin-bottom:5px; font-size:18px; color:#aaccff;">CG AT TOM (%)</div>
+<input id="cg" type="number" step="0.1" placeholder="e.g. 28.5" value="28">
+
+<button onclick="calculate()">CALCULATE TRIM</button>
+
+<div id="result">---</div>
+
+<div class="small-note">
+• TOW range: 53,000 - 99,600 lbs<br>
+• CG range: 20% - 40%<br>
+• Flaps: 0°, 6°, or 16°<br>
+• Usa interpolación lineal para mayor precisión
+</div>
+
+</div>
+
+<script>
+// TOW values (header row) - in pounds
+const towArray = [53000, 63000, 73000, 83000, 93000, 97000, 98000, 99600]
+
+// CG values (first column) - in percentage
+const cgArray = [20, 22, 24, 26, 28, 30, 32, 34, 36, 38, 40]
+
+// FLAPS 0° table
+const valuesFlaps0 = [
+    [7.40, 7.80, 8.10, 8.50, 8.50, 8.90, 9.00, 9.00], // CG 20
+    [7.10, 7.40, 7.80, 8.10, 8.40, 8.60, 8.60, 8.60], // CG 22
+    [6.80, 7.10, 7.40, 7.70, 8.00, 8.20, 8.20, 8.20], // CG 24
+    [6.40, 6.70, 7.00, 7.40, 7.70, 7.80, 7.80, 7.80], // CG 26
+    [6.10, 6.40, 6.70, 7.00, 7.30, 7.40, 7.40, 7.40], // CG 28
+    [5.80, 6.10, 6.30, 6.60, 6.90, 7.00, 7.00, 7.00], // CG 30
+    [5.40, 5.70, 6.00, 6.20, 6.50, 6.60, 6.70, 6.70], // CG 32
+    [5.10, 5.40, 5.60, 5.90, 6.10, 6.20, 6.30, 6.30], // CG 34
+    [4.80, 5.00, 5.60, 5.50, 5.80, 5.90, 5.90, 5.90], // CG 36
+    [4.40, 4.70, 4.90, 5.10, 5.40, 5.50, 5.50, 5.50], // CG 38
+    [4.10, 4.30, 4.60, 4.80, 5.00, 5.10, 5.10, 5.10]  // CG 40
+]
+
+// FLAPS 6° table
+const valuesFlaps6 = [
+    [8.20, 8.80, 9.30, 9.70, 10.10, 10.20, 10.30, 10.30], // CG 20
+    [7.80, 8.40, 8.90, 9.30, 9.70, 9.80, 9.90, 9.90], // CG 22
+    [7.50, 8.00, 8.50, 8.90, 9.20, 9.40, 9.50, 9.50], // CG 24
+    [7.10, 7.60, 8.10, 8.50, 8.80, 8.90, 9.00, 9.00], // CG 26
+    [6.70, 7.20, 7.70, 8.10, 8.40, 8.50, 8.60, 8.60], // CG 28
+    [6.30, 6.80, 7.30, 7.60, 8.00, 8.10, 8.20, 8.20], // CG 30
+    [6.00, 6.50, 6.90, 7.20, 7.50, 7.70, 7.80, 7.80], // CG 32
+    [5.60, 6.10, 6.50, 6.80, 7.10, 7.20, 7.30, 7.30], // CG 34
+    [5.20, 5.70, 6.10, 6.40, 6.77, 6.80, 6.90, 6.90], // CG 36
+    [4.80, 5.30, 5.70, 6.00, 6.30, 6.40, 6.50, 6.50], // CG 38
+    [4.50, 4.90, 5.30, 5.60, 5.80, 5.90, 6.00, 6.00]  // CG 40
+]
+
+// FLAPS 16° table
+const valuesFlaps16 = [
+    [8.80, 9.40, 10.00, 10.40, 10.70, 10.90, 11.00, 11.00], // CG 20
+    [8.30, 8.90, 9.50, 9.90, 10.20, 10.40, 10.50, 10.50], // CG 22
+    [7.90, 8.50, 9.00, 9.40, 9.80, 9.90, 10.00, 10.00], // CG 24
+    [7.50, 8.10, 8.60, 8.90, 9.30, 9.40, 9.50, 9.50], // CG 26
+    [7.00, 7.60, 8.10, 8.40, 8.80, 8.90, 9.00, 9.00], // CG 28
+    [6.60, 7.10, 7.60, 8.00, 8.30, 8.40, 8.50, 8.50], // CG 30
+    [6.20, 6.70, 7.20, 7.50, 7.80, 7.90, 8.00, 8.00], // CG 32
+    [5.70, 6.20, 6.70, 7.00, 7.30, 7.40, 7.50, 7.50], // CG 34
+    [5.30, 5.80, 6.20, 6.50, 6.80, 6.90, 7.00, 7.00], // CG 36
+    [4.90, 5.30, 5.80, 6.10, 6.30, 6.50, 6.60, 6.60], // CG 38
+    [4.40, 4.90, 5.30, 5.60, 5.90, 6.00, 6.10, 6.10]  // CG 40
+]
+
+// Función de interpolación lineal
+function interpolate(x, x1, x2, y1, y2) {
+    if (x1 === x2) return y1;
+    return y1 + (x - x1) * (y2 - y1) / (x2 - x1);
+}
+
+// Encontrar índices para interpolación
+function findIndices(array, value) {
+    if (value <= array[0]) return { lower: 0, upper: 0 };
+    if (value >= array[array.length - 1]) return { lower: array.length - 1, upper: array.length - 1 };
+    
+    for (let i = 0; i < array.length - 1; i++) {
+        if (value >= array[i] && value <= array[i + 1]) {
+            return { lower: i, upper: i + 1 };
+        }
+    }
+    return { lower: 0, upper: 0 };
+}
+
+function calculate() {
+    let tow = parseFloat(document.getElementById("tow").value)
+    let cg = parseFloat(document.getElementById("cg").value)
+    let flaps = document.getElementById("flaps").value
+    let resultElement = document.getElementById("result")
+
+    if (isNaN(tow) || isNaN(cg)) {
+        resultElement.innerText = "ENTER VALUES"
+        return
+    }
+
+    // Validar rangos básicos
+    if (tow < 53000 || tow > 99600) {
+        resultElement.innerText = "TOW OUT OF RANGE"
+        return
+    }
+    
+    if (cg < 20 || cg > 40) {
+        resultElement.innerText = "CG OUT OF RANGE"
+        return
+    }
+
+    // Seleccionar la tabla según flaps
+    let valuesArray;
+    if (flaps === "0") {
+        valuesArray = valuesFlaps0;
+    } else if (flaps === "6") {
+        valuesArray = valuesFlaps6;
+    } else {
+        valuesArray = valuesFlaps16;
+    }
+
+    // Encontrar índices para TOW
+    let towIndices = findIndices(towArray, tow);
+    
+    // Encontrar índices para CG
+    let cgIndices = findIndices(cgArray, cg);
+
+    // Obtener los 4 valores de las esquinas para interpolación bilineal
+    let v11 = valuesArray[cgIndices.lower][towIndices.lower];
+    let v12 = valuesArray[cgIndices.lower][towIndices.upper];
+    let v21 = valuesArray[cgIndices.upper][towIndices.lower];
+    let v22 = valuesArray[cgIndices.upper][towIndices.upper];
+
+    let result;
+
+    // Si estamos exactamente en un punto de la cuadrícula
+    if (towIndices.lower === towIndices.upper && cgIndices.lower === cgIndices.upper) {
+        result = v11;
+    }
+    // Si solo necesitamos interpolar en TOW
+    else if (cgIndices.lower === cgIndices.upper) {
+        result = interpolate(tow, towArray[towIndices.lower], towArray[towIndices.upper], v11, v12);
+    }
+    // Si solo necesitamos interpolar en CG
+    else if (towIndices.lower === towIndices.upper) {
+        result = interpolate(cg, cgArray[cgIndices.lower], cgArray[cgIndices.upper], v11, v21);
+    }
+    // Interpolación bilineal completa
+    else {
+        // Interpolar en TOW para la fila inferior y superior
+        let r1 = interpolate(tow, towArray[towIndices.lower], towArray[towIndices.upper], v11, v12);
+        let r2 = interpolate(tow, towArray[towIndices.lower], towArray[towIndices.upper], v21, v22);
+        
+        // Interpolar en CG entre los resultados anteriores
+        result = interpolate(cg, cgArray[cgIndices.lower], cgArray[cgIndices.upper], r1, r2);
+    }
+    
+    // Formatear a 2 decimales
+    result = Math.round(result * 100) / 100
+    
+    resultElement.innerText = result
+}
+</script>
+
+</body>
+</html>
